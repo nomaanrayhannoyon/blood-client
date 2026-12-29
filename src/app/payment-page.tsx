@@ -18,7 +18,6 @@ export default function PaymentPage() {
   const fetchPaymentHistory = async () => {
     try {
       const response = await paymentService.getPaymentHistory();
-      // Could update UI with history
     } catch (err) {
       console.error("Failed to fetch payment history:", err);
     }
@@ -87,7 +86,9 @@ export default function PaymentPage() {
             </div>
           ) : (
             <div className="bg-[var(--card)] rounded-2xl p-6 shadow-card mb-8">
-              <h2 className="text-xl font-bold text-[var(--deep-green)] mb-4">Give Fund</h2>
+              <h2 className="text-xl font-bold text-[var(--deep-green)] mb-4">
+                Give Fund
+              </h2>
               
               <form onSubmit={(e) => {
                 e.preventDefault();
@@ -115,7 +116,9 @@ export default function PaymentPage() {
 
             {/* Payment History */}
             <div>
-              <h2 className="text-xl font-bold text-[var(--deep-green)] mb-4">My Donations</h2>
+              <h2 className="text-xl font-bold text-[var(--deep-green)] mb-4">
+                My Donations
+              </h2>
               <p className="text-[var(--muted-gray)] mb-4">
                 Your payment history will appear here after successful transactions.
               </p>
