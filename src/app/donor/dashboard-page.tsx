@@ -155,45 +155,44 @@ export default function DonorDashboard() {
                 >
                   + Create New Request
                 </Button>
+                {/* Create Request Modal */}
+                {showCreate && (
+                  <div className="mt-4 space-y-4">
+                    <Input
+                      placeholder="Title"
+                      required
+                      className="mb-2"
+                    />
+                    <Input
+                      placeholder="Description"
+                      type="textarea"
+                      required
+                      className="mb-2"
+                    />
+                    <select required className="mb-2">
+                      <option value="">Select blood group</option>
+                      <option value="A+">A+</option>
+                      <option value="A-">A-</option>
+                      <option value="B+">B+</option>
+                      <option value="B-">B-</option>
+                      <option value="AB+">AB+</option>
+                      <option value="AB-">AB-</option>
+                      <option value="O+">O+</option>
+                      <option value="O-">O-</option>
+                    </select>
+                    <select required className="mb-4">
+                      <option value="">Select district</option>
+                      <option value="Dhaka">Dhaka</option>
+                    </select>
+                    <select required className="mb-4">
+                      <option value="">Select upazila</option>
+                    </select>
+                    <Button type="submit" className="w-full">
+                      Create Request
+                    </Button>
+                  </div>
+                )}
               </form>
-              
-              {/* Create Request Modal */}
-              {showCreate && (
-                <div className="mt-4 space-y-4">
-                  <Input
-                    placeholder="Title"
-                    required
-                    className="mb-2"
-                  />
-                  <Input
-                    placeholder="Description"
-                    type="textarea"
-                    required
-                    className="mb-2"
-                  />
-                  <select required className="mb-2">
-                    <option value="">Select blood group</option>
-                    <option value="A+">A+</option>
-                    <option value="A-">A-</option>
-                    <option value="B+">B+</option>
-                    <option value="B-">B-</option>
-                    <option value="AB+">AB+</option>
-                    <option value="AB-">AB-</option>
-                    <option value="O+">O+</option>
-                    <option value="O-">O-</option>
-                  </select>
-                  <select required className="mb-2">
-                    <option value="">Select district</option>
-                    <option value="Dhaka">Dhaka</option>
-                  </select>
-                  <select required className="mb-4">
-                    <option value="">Select upazila</option>
-                  </select>
-                  <Button type="submit" className="w-full">
-                    Create Request
-                  </Button>
-                </div>
-              )}
             </div>
 
             {/* My Donation Requests */}
