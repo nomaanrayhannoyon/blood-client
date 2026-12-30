@@ -1,33 +1,50 @@
 "use client";
 
+import * as React from "react";
 import { cn } from "@/lib/utils";
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  type?: string;
   variant?: "default" | "outlined" | "underlined";
+  label?: string;
+  error?: string;
 }
 
-const ReactComponent = <ReactComponentRef extends HTMLInputElement = HTMLInputElement>({
-  className,
-  type = "text",
-  variant = "default",
-  ...props
-}: InputProps & { className?: string }) => {
-  const baseClasses = "w-full rounded-md border border-border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 transition-colors";
+export const Input = React.forwardRef<HTMLInputElement, InputProps>(
+  ({ className, type = "text", variant = "default", label, error, id, ...props }, ref) => {
+    const baseClasses =
+      "w-full rounded-md border border-[var(--border)] bg-white px-3 py-2.5 text-sm text-[var(--primary-text)] placeholder:text-[var(--muted-gray)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--emerald-green)] transition-colors disabled:opacity-50";
 
-  const variantClasses: Record<string, string> = {
-    default: baseClasses,
-    outlined: "border-0 pl-0 bg-transparent",
-    underlined: "border-0 border-b-2 border-border",
-  };
+    const variantClasses: Record<string, string> = {
+      default: baseClasses,
+      outlined: "border-0 pl-0 bg-transparent",
+      underlined: "border-0 border-b-2 border-[var(--border)] rounded-none",
+    };
 
-  return <input
-    type={type}
-    className={cn(baseClasses, variantClasses[variant], className)}
-    {...props}
-  >;
-};
+    const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, "-") : undefined);
 
-ReactComponent.displayName = "Input";
+    return (
+      <div className="w-full">
+        {label && (
+          <label htmlFor={inputId} className="block text-sm font-medium text-[var(--primary-text)] mb-1.5">
+            {label}
+          </label>
+        )}
+        <input
+          ref={ref}
+          id={inputId}
+          type={type}
+          className={cn(
+            variantClasses[variant],
+            error && "border-[var(--blood-red)] focus-visible:ring-[var(--blood-red)]",
+            className
+          )}
+          {...props}
+        />
+        {error && <p className="text-xs text-[var(--blood-red)] mt-1">{error}</p>}
+      </div>
+    );
+  }
+);
+Input.displayName = "Input";
 
-export { ReactComponent as Input };
+export { Textarea, Select, Label } from "./form-controls";

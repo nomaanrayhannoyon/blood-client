@@ -94,3 +94,9 @@ export interface ChatMessage {
   content: string;
   createdAt: Date;
 }
+
+// Backward-compatible aliases used by existing page components
+export type UseDonationRequest = DonationRequest;
+export type UseDonor = Donor;
+export type UseFundingRecord = FundingRecord;
+export type UseUser = User;
