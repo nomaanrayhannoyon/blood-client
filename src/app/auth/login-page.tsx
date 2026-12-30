@@ -8,16 +8,10 @@ import { LoginFormValues } from "@/types";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ErrorState } from "@/components/ui/form-controls";
-
-const dashboardForRole = (role: string) => {
-  if (role === "admin") return "/admin/dashboard";
-  if (role === "volunteer") return "/volunteer/dashboard";
-  return "/donor/dashboard";
-};
+import { PasswordInput } from "@/components/ui/password-input";
+import { notify } from "@/lib/toast";
 
 export default function LoginPage() {
-  const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
   const router = useRouter();
@@ -29,15 +23,21 @@ export default function LoginPage() {
   } = useForm<LoginFormValues>();
 
   const onSubmit = async (data: LoginFormValues) => {
-    setError(null);
+    if (isLoading) return;
     setIsLoading(true);
     try {
       const user = await login(data.email.trim(), data.password);
-      const redirect = new URLSearchParams(window.location.search).get("redirect");
-      router.push(redirect || dashboardForRole(user.role));
+      notify.success("Logged in successfully!");
+      if (user.role === "admin") {
+        router.push("/admin/dashboard");
+      } else if (user.role === "volunteer") {
+        router.push("/volunteer/dashboard");
+      } else {
+        router.push("/donor/dashboard");
+      }
       router.refresh();
     } catch (err: any) {
-      setError(err.response?.data?.message || "Login failed. Please try again.");
+      notify.error(err, "Login failed. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -53,37 +53,26 @@ export default function LoginPage() {
           Sign in to continue saving lives with VitalDrop
         </p>
 
-        {error && (
-          <div className="mb-4">
-            <ErrorState message={error} />
-          </div>
-        )}
-
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <div>
-            <Input
-              type="email"
-              label="Email"
-              placeholder="Enter your email"
-              autoComplete="email"
-              error={errors.email?.message}
-              {...register("email", {
-                required: "Email is required",
-                pattern: { value: /^\S+@\S+\.\S+$/, message: "Enter a valid email" },
-              })}
-            />
-          </div>
+          <Input
+            type="email"
+            label="Email"
+            placeholder="Enter your email"
+            autoComplete="email"
+            error={errors.email?.message}
+            {...register("email", {
+              required: "Email is required",
+              pattern: { value: /^\S+@\S+\.\S+$/, message: "Enter a valid email" },
+            })}
+          />
 
-          <div>
-            <Input
-              type="password"
-              label="Password"
-              placeholder="Enter your password"
-              autoComplete="current-password"
-              error={errors.password?.message}
-              {...register("password", { required: "Password is required" })}
-            />
-          </div>
+          <PasswordInput
+            label="Password"
+            placeholder="Enter your password"
+            autoComplete="current-password"
+            error={errors.password?.message}
+            {...register("password", { required: "Password is required" })}
+          />
 
           <Button type="submit" disabled={isLoading} className="w-full">
             {isLoading ? "Signing in..." : "Sign In"}
@@ -97,7 +86,7 @@ export default function LoginPage() {
         </div>
 
         <p className="mt-6 text-center text-sm text-[var(--muted-gray)]">
-          Don&apos;t have an account?{" "}
+          Dont have an account?{" "}
           <Link href="/auth/register" className="underline text-[var(--emerald-green)] font-medium">
             Register
           </Link>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, ErrorState, LoadingState } from "@/components/ui/form-controls";
 import { donorService } from "@/services";
-import { BANGLADESH_DISTRICTS, BANGLADESH_UPAZILAS, BLOOD_GROUPS } from "@/constants";
+import { BANGLADESH_DISTRICTS, BLOOD_GROUPS, getUpazilasForDistrict } from "@/constants";
 import type { Donor } from "@/types";
 
 export default function SearchDonorsPage() {
@@ -118,7 +118,7 @@ export default function SearchDonorsPage() {
               onChange={(e) => setUpazila(e.target.value)}
             >
               <option value="">All upazilas</option>
-              {(BANGLADESH_UPAZILAS[district] || []).map((u) => (
+              {getUpazilasForDistrict(district).map((u) => (
                 <option key={u} value={u}>
                   {u}
                 </option>

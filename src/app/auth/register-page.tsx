@@ -8,11 +8,16 @@ import { RegisterFormValues } from "@/types";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
-import { ErrorState } from "@/components/ui/form-controls";
-import { BANGLADESH_DISTRICTS, BANGLADESH_UPAZILAS, BLOOD_GROUPS } from "@/constants";
+import { PasswordInput } from "@/components/ui/password-input";
+import { AvatarUpload } from "@/components/ui/avatar-upload";
+import { notify } from "@/lib/toast";
+import {
+  BANGLADESH_DISTRICTS,
+  BLOOD_GROUPS,
+  getUpazilasForDistrict,
+} from "@/constants";
 
 export default function RegisterPage() {
-  const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const { register: registerUser } = useAuth();
   const router = useRouter();
@@ -27,10 +32,11 @@ export default function RegisterPage() {
   } = useForm<RegisterFormValues>({ mode: "onSubmit" });
 
   const selectedDistrict = watch("district");
-  const upazilas = selectedDistrict ? BANGLADESH_UPAZILAS[selectedDistrict] || [] : [];
+  const avatarUrl = watch("avatarUrl");
+  const upazilas = getUpazilasForDistrict(selectedDistrict);
 
   const onSubmit = async (data: RegisterFormValues) => {
-    setError(null);
+    if (isLoading) return;
     setIsLoading(true);
     try {
       await registerUser({
@@ -43,10 +49,11 @@ export default function RegisterPage() {
         upazila: data.upazila,
         avatar: data.avatarUrl?.trim() || undefined,
       });
-      router.push("/donor/dashboard");
+      notify.success("Account created successfully! Please sign in.");
+      router.push("/auth/login");
       router.refresh();
     } catch (err: any) {
-      setError(err.response?.data?.message || "Registration failed. Please try again.");
+      notify.error(err, "Registration failed. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -61,12 +68,6 @@ export default function RegisterPage() {
         <p className="text-sm text-[var(--muted-gray)] mb-6 text-center">
           Join VitalDrop as a blood donor today
         </p>
-
-        {error && (
-          <div className="mb-4">
-            <ErrorState message={error} />
-          </div>
-        )}
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <Input
@@ -98,9 +99,10 @@ export default function RegisterPage() {
             error={errors.avatarUrl?.message}
             {...register("avatarUrl")}
           />
-          <p className="text-xs text-[var(--muted-gray)] -mt-2">
-            Supported: imgbb or any public image URL
-          </p>
+          <AvatarUpload
+            value={avatarUrl || ""}
+            onChange={(url) => setValue("avatarUrl", url, { shouldDirty: true })}
+          />
 
           <Select
             label="Blood Group"
@@ -120,7 +122,8 @@ export default function RegisterPage() {
             error={errors.district?.message}
             {...register("district", {
               required: "District is required",
-              onChange: () => setValue("upazila", ""),
+              onChange: () =>
+                setValue("upazila", "", { shouldDirty: true, shouldValidate: false }),
             })}
           >
             <option value="">Select district</option>
@@ -133,10 +136,11 @@ export default function RegisterPage() {
 
           <Select
             label="Upazila"
+            disabled={!selectedDistrict}
             error={errors.upazila?.message}
             {...register("upazila", { required: "Upazila is required" })}
           >
-            <option value="">Select upazila</option>
+            <option value="">{selectedDistrict ? "Select upazila" : "Select a district first"}</option>
             {upazilas.map((upazila) => (
               <option key={upazila} value={upazila}>
                 {upazila}
@@ -144,8 +148,7 @@ export default function RegisterPage() {
             ))}
           </Select>
 
-          <Input
-            type="password"
+          <PasswordInput
             label="Password"
             placeholder="Create password"
             autoComplete="new-password"
@@ -156,8 +159,7 @@ export default function RegisterPage() {
             })}
           />
 
-          <Input
-            type="password"
+          <PasswordInput
             label="Confirm Password"
             placeholder="Confirm password"
             autoComplete="new-password"

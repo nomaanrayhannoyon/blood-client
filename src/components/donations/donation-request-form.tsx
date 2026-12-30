@@ -7,7 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { ErrorState } from "@/components/ui/form-controls";
 import { donationService } from "@/services";
-import { BANGLADESH_DISTRICTS, BANGLADESH_UPAZILAS, BLOOD_GROUPS } from "@/constants";
+import { notify } from "@/lib/toast";
+import {
+  BANGLADESH_DISTRICTS,
+  BLOOD_GROUPS,
+  getUpazilasForDistrict,
+  normalizeDistrict,
+} from "@/constants";
 import type { CreateDonationRequestFormValues, DonationRequest } from "@/types";
 
 interface DonationRequestFormProps {
@@ -38,11 +44,14 @@ export function DonationRequestForm({ initial, mode }: DonationRequestFormProps)
   });
 
   const district = watch("district");
-  const upazilas = district ? BANGLADESH_UPAZILAS[district] || [] : [];
+  const upazilas = getUpazilasForDistrict(district);
 
   useEffect(() => {
-    if (initial?.district && !BANGLADESH_UPAZILAS[initial.district]?.includes(initial.upazila)) {
-      setValue("upazila", "");
+    if (initial?.district) {
+      setValue("district", normalizeDistrict(initial.district));
+      if (!getUpazilasForDistrict(initial.district).includes(initial.upazila)) {
+        setValue("upazila", "");
+      }
     }
   }, [initial, setValue]);
 
@@ -52,13 +61,16 @@ export function DonationRequestForm({ initial, mode }: DonationRequestFormProps)
     try {
       if (mode === "edit" && initial) {
         const response = await donationService.updateDonationRequest(initial.id, data);
+        notify.success("Donation request updated successfully!");
         router.push(`/donation-requests/${response.data.request.id || initial.id}`);
       } else {
         const response = await donationService.createDonationRequest(data);
+        notify.success("Donation request created successfully!");
         router.push(`/donation-requests/${response.data.request.id}`);
       }
       router.refresh();
     } catch (err: any) {
+      notify.error(err, "Failed to save donation request.");
       setError(err.response?.data?.message || "Failed to save donation request.");
     } finally {
       setIsSubmitting(false);

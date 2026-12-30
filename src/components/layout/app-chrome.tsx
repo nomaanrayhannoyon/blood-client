@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Toaster } from "sonner";
 import { Navbar, ChatbotLauncher } from "@/components/layout/navbar";
 import { SkipLink } from "@/components/ui/skip-link";
 
@@ -15,8 +16,29 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const toaster = (
+    <Toaster
+      position="top-right"
+      richColors
+      closeButton
+      toastOptions={{
+        style: {
+          background: "#FFFFFF",
+          color: "#10231F",
+          border: "1px solid rgba(22, 163, 106, 0.25)",
+          fontFamily: "Inter, sans-serif",
+        },
+      }}
+    />
+  );
+
   if (embedded) {
-    return <>{children}</>;
+    return (
+      <>
+        {children}
+        {toaster}
+      </>
+    );
   }
 
   return (
@@ -27,6 +49,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         {children}
       </div>
       <ChatbotLauncher />
+      {toaster}
     </>
   );
 }

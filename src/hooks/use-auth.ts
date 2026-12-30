@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { authService } from "@/services";
+import { notify } from "@/lib/toast";
 
 export interface AuthUser {
   id: string;
@@ -20,6 +21,11 @@ export function useAuth() {
   const [isLoading, setIsLoading] = useState(true);
 
   const loadUser = useCallback(async () => {
+    if (user !== null) {
+      // User already set (e.g., from login), just hide loading
+      setIsLoading(false);
+      return;
+    }
     try {
       const response = await authService.getCurrentUser();
       setUser(response.data.user || null);
@@ -28,7 +34,7 @@ export function useAuth() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     loadUser();
@@ -60,6 +66,9 @@ export function useAuth() {
   const logout = async () => {
     try {
       await authService.logout();
+      // No toast here - toast is handled by caller
+    } catch (err: any) {
+      // No toast here - toast is handled by caller
     } finally {
       setUser(null);
     }

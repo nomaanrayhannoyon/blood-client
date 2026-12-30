@@ -5,11 +5,18 @@ import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
-import { ErrorState, LoadingState } from "@/components/ui/form-controls";
+import { LoadingState } from "@/components/ui/form-controls";
+import { AvatarUpload } from "@/components/ui/avatar-upload";
 import { RoleGuard } from "@/components/auth/role-guard";
 import { useAuth } from "@/hooks/use-auth";
 import { userService } from "@/services";
-import { BANGLADESH_DISTRICTS, BANGLADESH_UPAZILAS, BLOOD_GROUPS } from "@/constants";
+import { notify } from "@/lib/toast";
+import {
+  BANGLADESH_DISTRICTS,
+  BLOOD_GROUPS,
+  getUpazilasForDistrict,
+  normalizeDistrict,
+} from "@/constants";
 import { ADMIN_NAV, DONOR_NAV, VOLUNTEER_NAV } from "@/constants/nav";
 
 const profileNav = (role?: string) => {
@@ -27,39 +34,36 @@ export default function DonorProfilePage() {
   const [upazila, setUpazila] = useState("");
   const [avatar, setAvatar] = useState("");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) {
+      const canonicalDistrict = normalizeDistrict(user.district || "");
+      const validUpazilas = getUpazilasForDistrict(canonicalDistrict);
       setName(user.name || "");
       setEmail(user.email || "");
       setBloodGroup(user.bloodGroup || "");
-      setDistrict(user.district || "");
-      setUpazila(user.upazila || "");
+      setDistrict(canonicalDistrict);
+      setUpazila(validUpazilas.includes(user.upazila || "") ? user.upazila || "" : "");
       setAvatar(user.avatar || "");
     }
   }, [user]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setSaving(true);
-    setError(null);
-    setSuccess(null);
     try {
-      const response = await userService.updateProfile({
+      await userService.updateProfile({
         name: name.trim(),
         bloodGroup: bloodGroup || undefined,
         district: district || undefined,
         upazila: upazila || undefined,
         avatar: avatar.trim() || undefined,
       });
-      if (response.data.user) {
-        await refreshUser();
-      }
-      setSuccess("Profile updated successfully.");
+      await refreshUser();
+      notify.success("Profile updated successfully!");
     } catch (err: any) {
-      setError(err.response?.data?.message || "Failed to update profile");
+      notify.error(err, "Failed to update profile.");
     } finally {
       setSaving(false);
     }
@@ -76,13 +80,6 @@ export default function DonorProfilePage() {
           <p className="text-sm text-[var(--muted-gray)] mb-6">
             Keep your blood group and location up to date so donors can find you.
           </p>
-
-          {error && <div className="mb-4"><ErrorState message={error} /></div>}
-          {success && (
-            <div className="mb-4 rounded-xl border border-[var(--emerald-green)]/30 bg-[var(--emerald-green)]/10 p-4 text-sm text-[var(--emerald-green)]">
-              {success}
-            </div>
-          )}
 
           <Card className="p-6 md:p-8">
             {!user ? (
@@ -134,6 +131,8 @@ export default function DonorProfilePage() {
                   />
                 </div>
 
+                <AvatarUpload value={avatar} onChange={setAvatar} />
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Select
                     label="District"
@@ -157,7 +156,7 @@ export default function DonorProfilePage() {
                     onChange={(e) => setUpazila(e.target.value)}
                   >
                     <option value="">Select upazila</option>
-                    {(BANGLADESH_UPAZILAS[district] || []).map((u) => (
+                    {getUpazilasForDistrict(district).map((u) => (
                       <option key={u} value={u}>
                         {u}
                       </option>

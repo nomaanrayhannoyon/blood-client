@@ -114,4 +114,9 @@ export const chatbotService = {
   getChatHistory: () => api.get("/api/chatbot/history"),
 };
 
+// Avatar upload (ImageBB)
+export const uploadService = {
+  uploadAvatar: (image: string) => api.post("/api/uploads/avatar", { image }),
+};
+
 export default api;
