@@ -1,238 +1,144 @@
-import { useState, useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ErrorState, LoadingState, StatusBadge } from "@/components/ui/form-controls";
+import { RoleGuard } from "@/components/auth/role-guard";
 import { useAuth } from "@/hooks/use-auth";
 import { donationService } from "@/services";
-import { UseDonationRequest } from "@/types";
+import { DONOR_NAV } from "@/constants/nav";
+import type { DonationRequest } from "@/types";
 
 export default function DonorDashboard() {
-  const { user, isLoading, logout } = useAuth();
-  const pathname = usePathname();
-  const router = useRouter();
-  
-  const [requests, setRequests] = useState<UseDonationRequest[]>([]);
-  const [isCreating, setIsCreating] = useState(false);
-  const [showCreate, setShowCreate] = useState(false);
-  const [filterStatus, setFilterStatus] = useState<string | undefined>(undefined);
-  
+  const { user } = useAuth();
+  const [requests, setRequests] = useState<DonationRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchRequests = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await donationService.getAllDonationRequests({ mine: true, limit: 50 });
+      setRequests(response.data.requests || []);
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Failed to load your requests");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchRequests();
-  }, [pathname]);
-
-  const fetchRequests = async () => {
-    try {
-      const params: any = {};
-      if (filterStatus) params.status = filterStatus;
-      const response = await donationService.getAllDonationRequests(params);
-      setRequests(response.data.requests);
-    } catch (err) {
-      console.error("Failed to fetch requests:", err);
-    }
-  };
-
-  const handleStatusChange = async (requestId: string, newStatus: string) => {
-    try {
-      await donationService.updateDonationRequest(requestId, { status: newStatus });
-      fetchRequests();
-    } catch (err) {
-      console.error("Failed to update status:", err);
-    }
-  };
+  }, [fetchRequests]);
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Sidebar */}
-      <aside className="bg-[var(--deep-green)] h-screen w-64 flex-shrink-0 border-r border-border/50">
-        <div className="p-6 pt-8">
-          <h2 className="text-xl font-bold text-white mb-4">VitalDrop</h2>
-          <p className="text-[var(--muted-gray)] text-sm mb-6">
-            Welcome, {user?.name}
-          </p>
-          
-          <nav>
-            <ul className="space-y-2">
-              <li>
-                <Button 
-                  asChild 
-                  href="/donor/dashboard"
-                  className={cn(
-                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-white bg-opacity-20 hover:bg-opacity-40 transition-colors"
-                  )}
-                >
-                  Dashboard
-                </Button>
-              </li>
-              <li>
-                <Button 
-                  asChild 
-                  href="/donor/requests"
-                  className={cn(
-                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-white bg-opacity-20 hover:bg-opacity-40 transition-colors"
-                  )}
-                >
-                  My Requests
-                </Button>
-              </li>
-              <li>
-                <Button 
-                  asChild 
-                  href="/donor/profile"
-                  className={cn(
-                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-white bg-opacity-20 hover:bg-opacity-40 transition-colors"
-                  )}
-                >
-                  Profile
-                </Button>
-              </li>
-            </ul>
-          </nav>
-        </div>
-      </aside>
+    <RoleGuard roles={["donor"]}>
+      <DashboardShell roleLabel="Donor" navItems={DONOR_NAV}>
+        <div className="max-w-[1400px] mx-auto">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+              <h1 className="text-3xl font-bold text-[var(--deep-green)]">Donor Dashboard</h1>
+              <p className="text-sm text-[var(--muted-gray)] mt-1">
+                Welcome back, {user?.name}. Thank you for helping save lives.
+              </p>
+            </div>
+            <Button asChild variant="danger">
+              <Link href="/donor/requests/create">+ Create Donation Request</Link>
+            </Button>
+          </div>
 
-      {/* Main Content */}
-      <main className="flex-1 p-6">
-        {isLoading ? (
-          <div className="min-h-[400px] flex items-center justify-center">
-            <span className="text-[var(--muted-gray)]">Loading...</span>
+          {error && (
+            <div className="mb-6">
+              <ErrorState message={error} />
+            </div>
+          )}
+
+          {/* Statistics cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <Card className="p-5">
+              <div className="text-sm text-[var(--muted-gray)] mb-1">Total Requests</div>
+              <div className="text-3xl font-bold text-[var(--deep-green)]">
+                {requests.length}
+              </div>
+            </Card>
+            <Card className="p-5">
+              <div className="text-sm text-[var(--muted-gray)] mb-1">Pending</div>
+              <div className="text-3xl font-bold text-[var(--emerald-green)]">
+                {requests.filter((r) => r.status === "pending").length}
+              </div>
+            </Card>
+            <Card className="p-5">
+              <div className="text-sm text-[var(--muted-gray)] mb-1">In Progress</div>
+              <div className="text-3xl font-bold text-amber-600">
+                {requests.filter((r) => r.status === "inProgress").length}
+              </div>
+            </Card>
+            <Card className="p-5">
+              <div className="text-sm text-[var(--muted-gray)] mb-1">Completed</div>
+              <div className="text-3xl font-bold text-[var(--deep-green)]">
+                {requests.filter((r) => r.status === "done").length}
+              </div>
+            </Card>
           </div>
-        ) : user?.role !== "admin" && user?.role !== "donor" ? (
-          <div className="p-6 text-[var(--blood-red)]">
-            <p>Access denied. Insufficient permissions.</p>
-          </div>
-        ) : user?.role === "admin" ? (
-          <div className="max-w-[1400px] mx-auto">
-            <h1 className="text-3xl font-bold text-[var(--deep-green)] mb-6">Admin Dashboard</h1>
-            {/* Admin content would go here */}
-            <p>Admin dashboard content</p>
-          </div>
-        ) : user?.role === "donor" ? (
-          <div className="max-w-[1400px] mx-auto">
-            <h1 className="text-3xl font-bold text-[var(--deep-green)] mb-6">Donor Dashboard</h1>
-            
-            {/* Statistics Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-              <Card>
-                <div className="p-4">
-                  <div className="text-[var(--muted-gray)] text-sm mb-1">Total Requests</div>
-                  <div className="text-2xl font-bold text-[var(--deep-green)]">{requests.length}</div>
-                </div>
-              </Card>
-              <Card>
-                <div className="p-4">
-                  <div className="text-[var(--muted-gray)] text-sm mb-1">Pending</div>
-                  <div className="text-2xl font-bold text-[var(--emerald-green)]">{requests.filter(r => r.status === "pending").length}</div>
-                </div>
-              </Card>
-              <Card>
-                <div className="p-4">
-                  <div className="text-[var(--muted-gray)] text-sm mb-1">In Progress</div>
-                  <div className="text-2xl font-bold text-[var(--emerald-green)]">{requests.filter(r => r.status === "inProgress").length}</div>
-                </div>
-              </Card>
-              <Card>
-                <div className="p-4">
-                  <div className="text-[var(--muted-gray)] text-sm mb-1">Completed</div>
-                  <div className="text-2xl font-bold text-[var(--emerald-green)]">{requests.filter(r => r.status === "done").length}</div>
-                </div>
-              </Card>
+
+          {/* My donation requests */}
+          <Card className="p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h2 className="text-xl font-bold text-[var(--deep-green)]">
+                My Donation Requests
+              </h2>
+              <Button asChild variant="outline" size="sm" href="/donor/requests">
+                View All
+              </Button>
             </div>
 
-            {/* Create Donation Request Form */}
-            <div className="mt-6 bg-[var(--card)] rounded-2xl p-6 shadow-card">
-              <h2 className="text-xl font-bold text-[var(--deep-green)] mb-4">Create Donation Request</h2>
-              <form 
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setShowCreate(false);
-                  router.push("/donor/requests");
-                }}
-              >
-                <Button 
-                  variant="secondary" 
-                  size="sm"
-                  onClick={() => setShowCreate(true)}
-                >
-                  + Create New Request
+            {loading ? (
+              <LoadingState message="Loading your requests..." />
+            ) : requests.length === 0 ? (
+              <div className="py-10 text-center">
+                <p className="text-[var(--muted-gray)]">You have no donation requests yet.</p>
+                <Button asChild variant="secondary" size="sm" href="/donor/requests/create" className="mt-4">
+                  Create your first request
                 </Button>
-                {/* Create Request Modal */}
-                {showCreate && (
-                  <div className="mt-4 space-y-4">
-                    <Input
-                      placeholder="Title"
-                      required
-                      className="mb-2"
-                    />
-                    <Input
-                      placeholder="Description"
-                      type="textarea"
-                      required
-                      className="mb-2"
-                    />
-                    <select required className="mb-2">
-                      <option value="">Select blood group</option>
-                      <option value="A+">A+</option>
-                      <option value="A-">A-</option>
-                      <option value="B+">B+</option>
-                      <option value="B-">B-</option>
-                      <option value="AB+">AB+</option>
-                      <option value="AB-">AB-</option>
-                      <option value="O+">O+</option>
-                      <option value="O-">O-</option>
-                    </select>
-                    <select required className="mb-4">
-                      <option value="">Select district</option>
-                      <option value="Dhaka">Dhaka</option>
-                    </select>
-                    <select required className="mb-4">
-                      <option value="">Select upazila</option>
-                    </select>
-                    <Button type="submit" className="w-full">
-                      Create Request
-                    </Button>
-                  </div>
-                )}
-              </form>
-            </div>
-
-            {/* My Donation Requests */}
-            <div className="mt-6 bg-[var(--card)] rounded-2xl p-6 shadow-card">
-              <h2 className="text-xl font-bold text-[var(--deep-green)] mb-4">My Donation Requests</h2>
+              </div>
+            ) : (
               <div className="overflow-x-auto">
-                <table className="w-full rounded-md border-border">
+                <table className="w-full">
                   <thead>
                     <tr className="border-b border-border/50">
-                      <th className="text-left text-sm font-medium text-[var(--primary-text)]">Title</th>
-                      <th className="text-left text-sm font-medium text-[var(--primary-text)]">Blood Group</th>
-                      <th className="text-left text-sm font-medium text-[var(--primary-text)]">Status</th>
-                      <th className="text-left text-sm font-medium text-[var(--primary-text)]">Actions</th>
+                      {["Title", "Blood Group", "Units", "Location", "Status", "Actions"].map((h) => (
+                        <th key={h} className="text-left text-sm font-medium text-[var(--primary-text)] py-2">
+                          {h}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {requests.map((req) => (
-                      <tr key={req.id} className="border-b border-border/50 hover:bg-[var(--emerald-green)]/10">
-                        <td className="text-sm font-medium text-[var(--primary-text)]">{req.title}</td>
-                        <td className="text-sm text-[var(--emerald-green)]">{req.bloodGroup}</td>
-                        <td>
-                          <span 
-                            className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${req.status === "pending" ? "bg-[var(--emerald-green)]/20 text-[var(--emerald-green)]" : req.status === "inProgress" ? "bg-[var(--emerald-green)]/20 text-[var(--emerald-green)]" : "bg-[var(--blood-red)]/20 text-[var(--blood-red)]"}`}>
-                            {req.status}
-                          </span>
+                    {requests.slice(0, 8).map((req) => (
+                      <tr
+                        key={req.id}
+                        className="border-b border-border/50 hover:bg-[var(--emerald-green)]/10"
+                      >
+                        <td className="py-3 text-sm font-medium text-[var(--primary-text)]">
+                          {req.title}
                         </td>
-                        <td className="text-sm">
-                          <Button 
-                            variant="outline" 
+                        <td className="text-sm font-bold text-[var(--blood-red)]">
+                          {req.bloodGroup}
+                        </td>
+                        <td className="text-sm">{req.unitsNeeded}</td>
+                        <td className="text-sm text-[var(--muted-gray)]">{req.district}</td>
+                        <td><StatusBadge status={req.status} /></td>
+                        <td>
+                          <Button
+                            asChild
+                            variant="outline"
                             size="sm"
-                            onClick={() => handleStatusChange(req.id, "done")}
+                            href={`/donation-requests/${req.id}`}
                           >
-                            Done
-                          </Button>
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            onClick={() => handleStatusChange(req.id, "canceled")}
-                          >
-                            Canceled
+                            Details
                           </Button>
                         </td>
                       </tr>
@@ -240,10 +146,10 @@ export default function DonorDashboard() {
                   </tbody>
                 </table>
               </div>
-            </div>
-          </div>
-        ) : null}
-      </main>
-    </div>
+            )}
+          </Card>
+        </div>
+      </DashboardShell>
+    </RoleGuard>
   );
 }
