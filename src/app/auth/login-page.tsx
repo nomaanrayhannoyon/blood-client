@@ -1,16 +1,27 @@
+"use client";
+
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { LoginFormValues } from "@/types";
-import { authService } from "@/services";
+import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/form-controls";
+
+const dashboardForRole = (role: string) => {
+  if (role === "admin") return "/admin/dashboard";
+  if (role === "volunteer") return "/volunteer/dashboard";
+  return "/donor/dashboard";
+};
 
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  
+  const { login } = useAuth();
+  const router = useRouter();
+
   const {
     register,
     handleSubmit,
@@ -18,11 +29,13 @@ export default function LoginPage() {
   } = useForm<LoginFormValues>();
 
   const onSubmit = async (data: LoginFormValues) => {
+    setError(null);
     setIsLoading(true);
     try {
-      await authService.login(data);
-      // Redirect to dashboard after login
-      window.location.href = "/donor/dashboard";
+      const user = await login(data.email.trim(), data.password);
+      const redirect = new URLSearchParams(window.location.search).get("redirect");
+      router.push(redirect || dashboardForRole(user.role));
+      router.refresh();
     } catch (err: any) {
       setError(err.response?.data?.message || "Login failed. Please try again.");
     } finally {
@@ -31,65 +44,63 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[var(--deep-green)] via-[var(--emerald-green)] to-[var(--deep-green)] flex items-center justify-center px-6 pt-20">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 max-w-xs">
-        <h2 className="text-2xl font-bold text-[var(--deep-green)] mb-6 text-center">
+    <div className="min-h-[calc(100vh-4rem)] bg-gradient-to-b from-[var(--deep-green)] via-[var(--emerald-green)] to-[var(--deep-green)] flex items-center justify-center px-6 py-12">
+      <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8">
+        <h1 className="text-2xl font-bold text-[var(--deep-green)] mb-2 text-center">
           Welcome Back
-        </h2>
-        
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {/* Email Field */}
+        </h1>
+        <p className="text-sm text-[var(--muted-gray)] mb-6 text-center">
+          Sign in to continue saving lives with VitalDrop
+        </p>
+
+        {error && (
+          <div className="mb-4">
+            <ErrorState message={error} />
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div>
             <Input
+              type="email"
+              label="Email"
               placeholder="Enter your email"
-              {...register("email", { required: "Email is required" })}
-              className={errors.email && "border-[var(--blood-red)]"}
+              autoComplete="email"
+              error={errors.email?.message}
+              {...register("email", {
+                required: "Email is required",
+                pattern: { value: /^\S+@\S+\.\S+$/, message: "Enter a valid email" },
+              })}
             />
-            {errors.email && (
-              <p className="text-sm text-[var(--blood-red)] mt-1">{errors.email.message}</p>
-            )}
           </div>
-          
-          {/* Password Field */}
+
           <div>
             <Input
               type="password"
+              label="Password"
               placeholder="Enter your password"
+              autoComplete="current-password"
+              error={errors.password?.message}
               {...register("password", { required: "Password is required" })}
-              className={errors.password && "border-[var(--blood-red)]"}
             />
-            {errors.password && (
-              <p className="text-sm text-[var(--blood-red)] mt-1">{errors.password.message}</p>
-            )}
           </div>
-          
-          {/* Remember Me and Forgot Password */}
-          <div className="flex items-center justify-between text-sm text-[var(--muted-gray)]">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" className="h-4 w-4 rounded border" />
-              Remember me
-            </label>
-            <a href="#" className="underline hover:text-[var(--blood-red)]">
-              Forgot password?
-            </a>
-          </div>
-          
-          {/* Submit Button */}
+
           <Button type="submit" disabled={isLoading} className="w-full">
             {isLoading ? "Signing in..." : "Sign In"}
           </Button>
         </form>
-        
-        {/* Divider */}
+
         <div className="mt-6 flex items-center gap-2 text-sm text-[var(--muted-gray)]">
-          <span className="flex-1 h-[1px] bg-border"></span>
+          <span className="flex-1 h-[1px] bg-[var(--border)]" />
           <span>Or continue with</span>
-          <span className="flex-1 h-[1px] bg-border"></span>
+          <span className="flex-1 h-[1px] bg-[var(--border)]" />
         </div>
-        
-        {/* Register Link */}
+
         <p className="mt-6 text-center text-sm text-[var(--muted-gray)]">
-          Don't have an account? <a href="/auth/register" className="underline text-[var(--emer-green)] font-medium">Register</a>
+          Don&apos;t have an account?{" "}
+          <Link href="/auth/register" className="underline text-[var(--emerald-green)] font-medium">
+            Register
+          </Link>
         </p>
       </div>
     </div>
