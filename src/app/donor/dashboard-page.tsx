@@ -45,8 +45,8 @@ export default function DonorDashboard() {
                 Welcome back, {user?.name}. Thank you for helping save lives.
               </p>
             </div>
-            <Button asChild variant="danger">
-              <Link href="/donor/requests/create">+ Create Donation Request</Link>
+            <Button asChild variant="danger" href="/donor/requests/create">
+              + Create Donation Request
             </Button>
           </div>
 

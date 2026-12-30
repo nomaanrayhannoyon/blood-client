@@ -10,7 +10,13 @@ import { RoleGuard } from "@/components/auth/role-guard";
 import { useAuth } from "@/hooks/use-auth";
 import { userService } from "@/services";
 import { BANGLADESH_DISTRICTS, BANGLADESH_UPAZILAS, BLOOD_GROUPS } from "@/constants";
-import { DONOR_NAV } from "@/constants/nav";
+import { ADMIN_NAV, DONOR_NAV, VOLUNTEER_NAV } from "@/constants/nav";
+
+const profileNav = (role?: string) => {
+  if (role === "admin") return [...ADMIN_NAV, { href: "/donor/profile", label: "Profile" }];
+  if (role === "volunteer") return [...VOLUNTEER_NAV, { href: "/donor/profile", label: "Profile" }];
+  return DONOR_NAV;
+};
 
 export default function DonorProfilePage() {
   const { user, refreshUser } = useAuth();
@@ -60,8 +66,11 @@ export default function DonorProfilePage() {
   };
 
   return (
-    <RoleGuard roles={["donor"]}>
-      <DashboardShell roleLabel="Donor" navItems={DONOR_NAV}>
+    <RoleGuard roles={["donor", "admin", "volunteer"]}>
+      <DashboardShell
+        roleLabel={user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : "Member"}
+        navItems={profileNav(user?.role)}
+      >
         <div className="max-w-3xl mx-auto">
           <h1 className="text-3xl font-bold text-[var(--deep-green)] mb-2">My Profile</h1>
           <p className="text-sm text-[var(--muted-gray)] mb-6">

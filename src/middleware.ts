@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 const PRIVATE_PREFIXES = [
+  "/dashboard",
   "/donor",
   "/admin",
   "/volunteer",
@@ -28,5 +29,12 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/donor/:path*", "/admin/:path*", "/volunteer/:path*", "/payment/:path*", "/payment-history/:path*"],
+  matcher: [
+    "/dashboard/:path*",
+    "/donor/:path*",
+    "/admin/:path*",
+    "/volunteer/:path*",
+    "/payment/:path*",
+    "/payment-history/:path*",
+  ],
 };

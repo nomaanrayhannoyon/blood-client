@@ -23,9 +23,9 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     <>
       <SkipLink />
       <Navbar />
-      <main id="main-content" className="pt-16">
+      <div id="main-content" className="pt-16">
         {children}
-      </main>
+      </div>
       <ChatbotLauncher />
     </>
   );
