@@ -1,1 +1,1 @@
-export { default } from "../funding-page";
+export { default } from "./funding-page";
