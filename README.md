@@ -1,56 +1,95 @@
-# VitalDrop Client
+# VitalDrop — Blood Donation Platform
 
-Next.js 14 App Router frontend for the VitalDrop Blood Donation Application.
+VitalDrop is a blood donation platform designed to connect blood donors with people who need blood. It provides a user-friendly environment where donors can manage their profiles, discover donation opportunities, and participate in the donation process.
 
-## Design Identity
+**Live Website:** https://blood-donation-client-blue.vercel.app/
 
-- Deep Green `#10231F`, Emerald Green `#16A36A`, Blood Red `#E5484D`, Soft White `#F5F7F6`
-- Branding: **VitalDrop** — "Donate Blood, Save Lives Together"
-- Local assets in `public/images/` (`logo.svg`, `blood-donation-illustration.svg`)
+**Backend API:** https://vitaldrop-api.onrender.com/api
 
-## Setup
+**Repository:** https://github.com/nomaanrayhannoyon/blood-client
+
+## Features
+
+- **User Authentication:** Secure registration and login using email and password.
+- **Role-Based Access:** Separate access and dashboards for Admin, Volunteer, and Donor.
+- **Donor Registration:** Register with personal information, blood group, district, and upazila.
+- **Donor Search:** Find donors using blood group and location.
+- **Donation Requests:** Create, view, and manage blood donation requests.
+- **Donation Management:** Track donation request statuses.
+- **User Profile:** View and update profile information and avatar.
+- **Avatar Upload:** Upload profile images through the backend upload service.
+- **Admin Dashboard:** Manage users, donation requests, and platform activities.
+- **Volunteer Dashboard:** Manage donation requests according to assigned permissions.
+- **Payment Integration:** Support payment functionality through Stripe.
+- **AI Chatbot:** Provide blood-donation-related assistance.
+- **Responsive Interface:** Designed for desktop, tablet, and mobile devices.
+
+## Technologies Used
+
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
+- shadcn/ui
+- Lucide React
+- Stripe integration
+- REST API integration
+
+## Installation
+
+Clone the repository:
 
 ```bash
-cd client
-npm install
-cp .env.example .env.local
-npm run dev   # http://localhost:3000
+git clone https://github.com/nomaanrayhannoyon/blood-client.git
 ```
 
-Checks:
+Navigate to the project directory:
 
 ```bash
-npm run typecheck   # tsc --noEmit
-npm run lint        # next lint
-npm run build       # production build
-npm start
+cd blood-client
+```
+
+Install dependencies:
+
+```bash
+npm install
 ```
 
 ## Environment Variables
 
-| Variable | Description |
-| --- | --- |
-| `NEXT_PUBLIC_API_BASE_URL` | Backend URL, default `http://localhost:5000` |
-| `NEXT_PUBLIC_APP_URL` | Frontend URL, default `http://localhost:3000` |
-| `IMAGEBB_API_KEY` | Optional avatar uploads |
-| `NEXT_PUBLIC_STRIPE_PUBLIC_KEY` | Optional; checkout is created server-side |
+Create a `.env.local` file in the project root:
 
-## Pages
+```env
+NEXT_PUBLIC_API_URL=http://localhost:4000/api
+```
 
-**Public:** `/`, `/auth/login`, `/auth/register`, `/donation-requests`,
-`/donation-requests/[id]`, `/search-donors`, `/funding`, `/chatbot`,
-`/payment-success`, `/payment-cancelled`
+Replace the URL with your deployed backend API URL when needed.
 
-**Donor:** `/donor/dashboard`, `/donor/profile`, `/donor/requests`,
-`/donor/requests/create`, `/donor/requests/[id]/edit`, `/payment`, `/payment-history`
+**Important:** Never expose secret keys or private credentials through frontend environment variables. Only use `NEXT_PUBLIC_` variables for values that are safe to expose publicly.
 
-**Admin:** `/admin/dashboard`, `/admin/users`, `/admin/requests`, `/admin/funding`
+## Run Locally
 
-**Volunteer:** `/volunteer/dashboard`, `/volunteer/requests`
+Start the development server:
 
-Authentication uses an `httpOnly` cookie set by the backend. Next.js middleware
-protects private routes, and each dashboard enforces role-based permissions via
-`/api/auth/me`, so sessions persist across page refreshes.
+```bash
+npm run dev
+```
 
-Payments are handled exclusively by Stripe Checkout: the browser redirects to a
-server-created session and success is verified on the server.
+Open http://localhost:3000 in your browser.
+
+## Production Build
+
+```bash
+npm run build
+npm run start
+```
+
+## Deployment
+
+The frontend is deployed on Vercel.
+
+**Live Website:** https://blood-donation-client-blue.vercel.app/
+
+---
+
+Developed as part of the Blood Donation Application project.
