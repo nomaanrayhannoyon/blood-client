@@ -1,111 +1,152 @@
-import { useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { DashboardShell } from "@/components/layout/dashboard-shell";
+import { Input, Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { LoadingState, ErrorState } from "@/components/ui/form-controls";
 import { useAuth } from "@/hooks/use-auth";
-import { fundingService } from "@/services";
-import { UseFundingRecord } from "@/types";
+import { fundingService, paymentService } from "@/services";
+import type { FundingRecord } from "@/types";
+
+const navItems = [
+  { href: "/donor/dashboard", label: "Dashboard" },
+  { href: "/donation-requests", label: "Donation Requests" },
+  { href: "/search-donors", label: "Search Donors" },
+  { href: "/funding", label: "Funding" },
+  { href: "/payment-history", label: "Payment History" },
+];
 
 export default function FundingPage() {
-  const { user, isLoading, logout } = useAuth();
-  const pathname = usePathname();
-  const router = useRouter();
-  
-  const [fundingRecords, setFundingRecords] = useState<UseFundingRecord[]>([]);
+  const { user, isLoading } = useAuth();
+  const [fundingRecords, setFundingRecords] = useState<FundingRecord[]>([]);
+  const [loading, setLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
-  
-  useEffect(() => {
-    fetchFundingRecords();
-  }, [pathname]);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [amount, setAmount] = useState("10");
+  const [description, setDescription] = useState("");
+  const [campaignTitle, setCampaignTitle] = useState("");
+  const [campaignAmount, setCampaignAmount] = useState("");
 
-  const fetchFundingRecords = async () => {
+  const fetchFundingRecords = useCallback(async () => {
+    setLoading(true);
     try {
       const response = await fundingService.getFundingRecords();
-      setFundingRecords(response.data);
-    } catch (err) {
-      console.error("Failed to fetch funding records:", err);
+      setFundingRecords(response.data.records || []);
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Failed to fetch funding records");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchFundingRecords();
+  }, [fetchFundingRecords]);
+
+  const handleStripeContribution = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsCreating(true);
+    setError(null);
+    try {
+      const response = await paymentService.createCheckoutSession(Number(amount), {
+        description: description.trim() || "VitalDrop Blood Donation Support",
+      });
+      if (response.data.url) {
+        window.location.href = response.data.url;
+      } else {
+        throw new Error("Stripe did not return a checkout URL");
+      }
+    } catch (err: any) {
+      setError(
+        err.response?.data?.message ||
+          "Unable to start Stripe checkout. Check STRIPE_SECRET_KEY configuration."
+      );
+    } finally {
+      setIsCreating(false);
     }
   };
 
-  const handleCreate = async (e: React.EventEvent) => {
+  const handleCreateCampaign = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsCreating(false);
-    router.push("/funding/history");
+    setIsCreating(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      await fundingService.createFundingRecord({
+        title: campaignTitle.trim(),
+        amount: Number(campaignAmount),
+        description: "Admin funding campaign",
+      });
+      setSuccess("Funding campaign created successfully.");
+      setCampaignTitle("");
+      setCampaignAmount("");
+      fetchFundingRecords();
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Failed to create campaign");
+    } finally {
+      setIsCreating(false);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Sidebar */}
-      <aside className="bg-[var(--deep-green)] h-screen w-64 flex-shrink-0 border-r border-border/50">
-        <div className="p-6 pt-8">
-          <h2 className="text-xl font-bold text-white mb-4">VitalDrop</h2>
-          {user?.role === "admin" ? (
-            <p className="text-[var(--muted-gray)] text-sm">Admin</p>
-          ) : user?.role === "donor" ? (
-            <p className="text-[var(--muted-gray)] text-sm">Donor</p>
-          ) : user?.role === "volunteer" ? (
-            <p className="text-[var(--muted-gray)] text-sm">Volunteer</p>
-          ) : (
-            <p className="text-[var(--muted-gray)] text-sm">Guest</p>
-          )}
-          
-          <Button 
-            onClick={logout}
-            className="mt-4 w-full text-left justify-between"
-          >
-            Logout
-          </Button>
-        </div>
-      </aside>
+    <DashboardShell
+      roleLabel={user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : "Guest"}
+      navItems={navItems}
+    >
+      <div className="max-w-[1400px] mx-auto">
+        <h1 className="text-3xl font-bold text-[var(--deep-green)] mb-6">Funding</h1>
 
-      {/* Main Content */}
-      <main className="flex-1 p-6">
         {isLoading ? (
-          <div className="min-h-[400px] flex items-center justify-center">
-            <span className="text-[var(--muted-gray)]">Loading...</span>
-          </div>
+          <LoadingState />
         ) : (
-          <div className="max-w-[1400px] mx-auto">
-            <h1 className="text-3xl font-bold text-[var(--deep-green)] mb-6">
-              Funding
-            </h1>
-            
+          <>
+            {error && <div className="mb-4"><ErrorState message={error} /></div>}
+            {success && (
+              <div className="mb-4 rounded-xl border border-[var(--emerald-green)]/30 bg-[var(--emerald-green)]/10 p-4 text-sm text-[var(--emerald-green)]">
+                {success}
+              </div>
+            )}
+
             {/* Funding Records */}
             <div className="bg-[var(--card)] rounded-2xl p-6 shadow-card mb-8">
               <h2 className="text-xl font-bold text-[var(--deep-green)] mb-4">Funding Records</h2>
-              
-              {fundingRecords.length === 0 ? (
+
+              {loading ? (
+                <LoadingState message="Loading funding records..." />
+              ) : fundingRecords.length === 0 ? (
                 <p className="text-[var(--muted-gray)]">No funding records found.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full rounded-md border-border">
+                  <table className="w-full">
                     <thead>
                       <tr className="border-b border-border/50">
-                        <th className="text-left text-sm font-medium text-[var(--primary-text)]">Title</th>
-                        <th className="text-left text-sm font-medium text-[var(--primary-text)]">Amount</th>
-                        <th className="text-left text-sm font-medium text-[var(--primary-text)]">Donor</th>
-                        <th className="text-left text-sm font-medium text-[var(--primary-text)]">Date</th>
-                        <th className="text-left text-sm font-medium text-[var(--primary-text)]">Actions</th>
+                        {["Title", "Amount", "Donor", "Date"].map((h) => (
+                          <th key={h} className="text-left text-sm font-medium text-[var(--primary-text)] py-2">
+                            {h}
+                          </th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {fundingRecords.map((record) => (
-                        <tr key={record.id} className="border-b border-border/50 hover:bg-[var(--emerald-green)]/10">
-                          <td className="text-sm font-medium text-[var(--primary-text)]">{record.title}</td>
-                          <td className="text-sm text-[var(--emerald-green)]">{record.amount}</td>
+                      {fundingRecords.map((record, index) => (
+                        <tr
+                          key={record.id || index}
+                          className="border-b border-border/50 hover:bg-[var(--emerald-green)]/10"
+                        >
+                          <td className="text-sm font-medium text-[var(--primary-text)] py-3">
+                            {record.title}
+                          </td>
+                          <td className="text-sm text-[var(--emerald-green)] font-semibold">
+                            ${record.amount}
+                          </td>
                           <td className="text-sm text-[var(--primary-text)]">
                             {record.donorId ? "Donor" : "System"}
                           </td>
                           <td className="text-sm text-[var(--muted-gray)]">
-                            {new Date(record.createdAt).toLocaleDateString()}
-                          </td>
-                          <td className="text-sm">
-                            <Button 
-                              variant="outline" 
-                              size="sm"
-                              >Details
-                            </Button>
+                            {record.createdAt ? new Date(record.createdAt).toLocaleDateString() : "-"}
                           </td>
                         </tr>
                       ))}
@@ -115,49 +156,81 @@ export default function FundingPage() {
               )}
             </div>
 
-            {/* Create Funding Record */}
-            {user?.role === "admin" || user?.role === "donor" && (
-              <div className="mt-6 bg-[var(--card)] rounded-2xl p-6 shadow-card">
-                <h2 className="text-xl font-bold text-[var(--deep-green)] mb-4">
-                  Give Fund
-                </h2>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-    const title = (e.target as any).title.value;
-    const amount = (e.target as any).amount.value;
-    const description = (e.target as any).description.value;
-    
-    fundingService.createFundingRecord({ title, description, amount });
-    setIsCreating(true);
-    router.push("/funding/history");
-                  }}
-                >
+            {/* Stripe contribution */}
+            <div className="mt-6 bg-[var(--card)] rounded-2xl p-6 shadow-card mb-6">
+              <h2 className="text-xl font-bold text-[var(--deep-green)] mb-4">Give Fund</h2>
+              {!user ? (
+                <div className="space-y-3">
+                  <p className="text-sm text-[var(--muted-gray)]">
+                    Sign in to contribute securely via Stripe.
+                  </p>
+                  <Button asChild variant="danger" href="/auth/login">
+                    Sign In to Donate
+                  </Button>
+                </div>
+              ) : user.isBlocked ? (
+                <ErrorState message="Your account is blocked and cannot make contributions." />
+              ) : (
+                <form onSubmit={handleStripeContribution} className="space-y-4 max-w-lg">
                   <Input
-                    placeholder="Fundraiser title"
-                    required
-                    name="title"
-                  />
-                  <Input
-                    placeholder="Amount (BDT)"
+                    label="Amount (USD)"
+                    placeholder="Amount"
                     type="number"
+                    min="1"
                     required
-                    name="amount"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                  />
+                  <Textarea
+                    label="Description (optional)"
+                    placeholder="Message of support"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                  />
+                  <Button type="submit" disabled={isCreating} variant="danger" className="w-full">
+                    {isCreating ? "Redirecting to Stripe..." : "Pay with Stripe"}
+                  </Button>
+                </form>
+              )}
+              <p className="mt-4 text-sm text-[var(--muted-gray)]">
+                All payments are processed securely by{" "}
+                <Link href="/payment" className="underline text-[var(--emerald-green)]">
+                  Stripe Checkout
+                </Link>
+                . Funding records are created only after server-side verification.
+              </p>
+            </div>
+
+            {/* Admin campaign creation */}
+            {user?.role === "admin" && !user.isBlocked && (
+              <div className="bg-[var(--card)] rounded-2xl p-6 shadow-card mb-6">
+                <h2 className="text-xl font-bold text-[var(--deep-green)] mb-4">
+                  Create Funding Campaign (Admin)
+                </h2>
+                <form onSubmit={handleCreateCampaign} className="space-y-4 max-w-lg">
+                  <Input
+                    label="Campaign Title"
+                    value={campaignTitle}
+                    onChange={(e) => setCampaignTitle(e.target.value)}
+                    required
                   />
                   <Input
-                    placeholder="Description (optional)"
-                    type="textarea"
-                    name="description"
+                    label="Amount (USD)"
+                    type="number"
+                    min="1"
+                    value={campaignAmount}
+                    onChange={(e) => setCampaignAmount(e.target.value)}
+                    required
                   />
-                  <Button type="submit" className="mt-4 w-full">
-                    Contribute
+                  <Button type="submit" variant="secondary" disabled={isCreating}>
+                    Create Campaign
                   </Button>
                 </form>
               </div>
             )}
-          </div>
-        </div>
-      </main>
-    </div>
+          </>
+        )}
+      </div>
+    </DashboardShell>
   );
 }
