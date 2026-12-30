@@ -1,164 +1,158 @@
-import { useState, useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { useAuth } from "@/hooks/use-auth";
-import { Card } from "@/components/ui/card";
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { usePathname } from "next/navigation";
+import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { Button } from "@/components/ui/button";
+import { Select, StatusBadge, LoadingState, ErrorState } from "@/components/ui/form-controls";
+import { useAuth } from "@/hooks/use-auth";
 import { userService } from "@/services";
+import { ADMIN_NAV } from "@/constants/nav";
+import type { User } from "@/types";
+
+const navItems = ADMIN_NAV;
 
 export default function AdminUsersPage() {
-  const { user, isLoading, logout } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const pathname = usePathname();
-  const router = useRouter();
-  
-  const [users, setUsers] = useState<any[]>([]);
-  const [isBlocking, setIsBlocking] = useState<string | null>(null);
-  const [blockStatus, setBlockStatus] = useState(false);
-  
+
+  const [users, setUsers] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [roleFilter, setRoleFilter] = useState("");
+  const limit = 10;
+
+  const fetchUsers = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await userService.getAllUsers({
+        page,
+        limit,
+        role: roleFilter || undefined,
+      });
+      setUsers(response.data.users || []);
+      setTotal(response.data.total ?? response.data.users?.length ?? 0);
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Failed to fetch users");
+    } finally {
+      setLoading(false);
+    }
+  }, [page, roleFilter]);
+
   useEffect(() => {
     fetchUsers();
-  }, [pathname]);
+  }, [fetchUsers, pathname]);
 
-  const fetchUsers = async () => {
+  const handleBlockToggle = async (target: User) => {
+    setBusyId(target.id);
     try {
-      const response = await userService.getAllUsers();
-      setUsers(response.data.users);
-    } catch (err) {
-      console.error("Failed to fetch users:", err);
+      const response = await userService.updateUserBlockStatus(target.id, !target.isBlocked);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === target.id ? response.data.user : u))
+      );
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Failed to update block status");
+    } finally {
+      setBusyId(null);
     }
   };
 
-  const handleBlockToggle = async (userId: string) => {
+  const handleRoleChange = async (target: User, role: string) => {
+    setBusyId(target.id);
     try {
-      setIsBlocking(userId);
-      const response = await userService.updateUserBlockStatus(userId, !blockStatus);
-      setUsers(users.map((u: any) => u._id === userId ? response.data.user : u));
-      setBlockStatus(!blockStatus);
+      const response = await userService.updateUserRole(target.id, role);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === target.id ? response.data.user : u))
+      );
     } catch (err: any) {
-      console.error("Failed to update user block status:", err);
+      setError(err.response?.data?.message || "Failed to update user role");
     } finally {
-      setIsBlocking(null);
+      setBusyId(null);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Sidebar */}
-      <aside className="bg-[var(--deep-green)] h-screen w-64 flex-shrink-0 border-r border-border/50">
-        <div className="p-6 pt-8">
-          <h2 className="text-xl font-bold text-white mb-4">VitalDrop</h2>
-          <p className="text-[var(--muted-gray)] text-sm mb-6">
-            Welcome, Admin
-          </p>
-          
-          <nav>
-            <ul className="space-y-2">
-              <li>
-                <Button 
-                  asChild 
-                  href="/admin/dashboard"
-                  className={cn(
-                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-white bg-opacity-20 hover:bg-opacity-40 transition-colors"
-                  )}
-                >
-                  Dashboard
-                </Button>
-              </li>
-              <li>
-                <Button 
-                  asChild 
-                  href="/admin/users"
-                  className={cn(
-                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-white bg-opacity-20 hover:bg-opacity-40 transition-colors"
-                  )}
-                >
-                  Users
-                </Button>
-              </li>
-              <li>
-                <Button 
-                  asChild 
-                  href="/auth/logout"
-                  className={cn(
-                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-white bg-opacity-20 hover:bg-opacity-40 transition-colors"
-                  )}
-                >
-                  Logout
-                </Button>
-              </li>
-            </ul>
-          </nav>
-        </div>
-      </aside>
+    <DashboardShell roleLabel="Admin" navItems={navItems}>
+      <div className="max-w-[1400px] mx-auto">
+        <h1 className="text-3xl font-bold text-[var(--deep-green)] mb-6">User Management</h1>
 
-      {/* Main Content */}
-      <main className="flex-1 p-6">
-        {isLoading ? (
-          <div className="min-h-[400px] flex items-center justify-center">
-            <span className="text-[var(--muted-gray)]">Loading...</span>
-          </div>
+        {authLoading ? (
+          <LoadingState />
         ) : user?.role !== "admin" ? (
-          <div className="p-6 text-[var(--blood-red)]">
-            <p>Access denied. Admin privileges required.</p>
-          </div>
+          <ErrorState message="Access denied. Admin privileges required." />
         ) : (
-          <div className="max-w-[1400px] mx-auto">
-            <h1 className="text-3xl font-bold text-[var(--deep-green)] mb-6">User Management</h1>
-            
-            {/* Users Table */}
+          <>
+            {error && <div className="mb-4"><ErrorState message={error} /></div>}
+
             <div className="bg-[var(--card)] rounded-2xl p-6 shadow-card">
-              <h2 className="text-xl font-bold text-[var(--deep-green)] mb-4">All Users</h2>
-              
-              {isLoading ? (
-                <p className="text-[var(--muted-gray)]">Loading users...</p>
+              <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+                <h2 className="text-xl font-bold text-[var(--deep-green)]">All Users</h2>
+                <div className="w-44">
+                  <Select
+                    aria-label="Filter by role"
+                    value={roleFilter}
+                    onChange={(e) => {
+                      setRoleFilter(e.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">All roles</option>
+                    <option value="donor">Donor</option>
+                    <option value="volunteer">Volunteer</option>
+                    <option value="admin">Admin</option>
+                  </Select>
+                </div>
+              </div>
+
+              {loading ? (
+                <LoadingState message="Loading users..." />
               ) : users.length === 0 ? (
                 <p className="text-[var(--muted-gray)]">No users found.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full rounded-md border-border">
+                  <table className="w-full rounded-md">
                     <thead>
                       <tr className="border-b border-border/50">
-                        <th className="text-left text-sm font-medium text-[var(--primary-text)]">Name</th>
-                        <th className="text-left text-sm font-medium text-[var(--primary-text)]">Email</th>
-                        <th className="text-left text-sm font-medium text-[var(--primary-text)]">Role</th>
-                        <th className="text-left text-sm font-medium text-[var(--primary-text)]">District</th>
-                        <th className="text-left text-sm font-medium text-[var(--primary-text)]">Blocked</th>
-                        <th className="text-left text-sm font-medium text-[var(--primary-text)]">Actions</th>
+                        {["Name", "Email", "Role", "District", "Status", "Actions"].map((h) => (
+                          <th key={h} className="text-left text-sm font-medium text-[var(--primary-text)] py-2">
+                            {h}
+                          </th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {users.map((user: any) => (
-                        <tr key={user.id} className="border-b border-border/50 hover:bg-[var(--emerald-green)]/10">
-                          <td className="text-sm font-medium text-[var(--primary-text)]">{user.name}</td>
-                          <td className="text-sm text-[var(--primary-text)]">{user.email}</td>
+                      {users.map((u) => (
+                        <tr key={u.id} className="border-b border-border/50 hover:bg-[var(--emerald-green)]/10">
+                          <td className="text-sm font-medium text-[var(--primary-text)] py-3">{u.name}</td>
+                          <td className="text-sm text-[var(--primary-text)]">{u.email}</td>
                           <td>
-                            <span 
-                              className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${user.role === "admin" ? "bg-red-100 text-red-800" : user.role === "donor" ? "bg-[var(--emerald-green)]/20 text-[var(--emerald-green)]" : "bg-[var(--deep-green)]/20 text-[var(--deep-green)]"}`}>
-                              {user.role}
-                            </span>
+                            <Select
+                              aria-label={`Role for ${u.name}`}
+                              value={u.role}
+                              disabled={busyId === u.id || u.id === user?.id}
+                              onChange={(e) => handleRoleChange(u, e.target.value)}
+                              className="py-1 text-xs w-32"
+                            >
+                              <option value="donor">Donor</option>
+                              <option value="volunteer">Volunteer</option>
+                              <option value="admin">Admin</option>
+                            </Select>
                           </td>
-                          <td className="text-sm text-[var(--primary-text)]">{user.district || "-"}</td>
-                          <td>
-                            <span 
-                              className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${user.isBlocked ? "bg-[var(--blood-red)]/20 text-[var(--blood-red)]" : "bg-[var(--emerald-green)]/20 text-[var(--emerald-green)]"}`}>
-                              {user.isBlocked ? "Blocked" : "Active"}
-                            </span>
-                          </td>
+                          <td className="text-sm text-[var(--primary-text)]">{u.district || "-"}</td>
+                          <td><StatusBadge status={u.isBlocked ? "blocked" : "active"} /></td>
                           <td className="text-sm">
-                            {user.isBlocked ? (
-                              <Button 
-                                variant="outline" 
-                                size="sm"
-                                onClick={() => handleBlockToggle(user.id)}
-                                >Unblock
-                              </Button>
-                            ) : (
-                              <Button 
-                                variant="outline" 
-                                size="sm"
-                                onClick={() => handleBlockToggle(user.id)}
-                                >Block
-                              </Button>
-                            )}
+                            <Button
+                              variant={u.isBlocked ? "secondary" : "danger"}
+                              size="sm"
+                              disabled={busyId === u.id || u.id === user?.id}
+                              onClick={() => handleBlockToggle(u)}
+                            >
+                              {u.isBlocked ? "Unblock" : "Block"}
+                            </Button>
                           </td>
                         </tr>
                       ))}
@@ -168,37 +162,32 @@ export default function AdminUsersPage() {
               )}
             </div>
 
-            {/* Block User Modal */}
-            {isBlocking && (
-              <div className="mt-4 fixed inset-0 bg-black/50 backdrop-blur-zend z-50 flex items-center justify-center">
-                <div className="bg-[var(--card)] rounded-2xl p-8 max-w-sm w-full">
-                  <h3 className="text-xl font-bold text-[var(--deep-green)] mb-4">
-                    Block User
-                  </h3>
-                  <p className="text-[var(--muted-gray)] mb-6">
-                    Are you sure you want to block {isBlocking}?
-                  </p>
-                  <div className="flex gap-3">
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => setBlockStatus(false)}
-                      >Cancel
-                    </Button>
-                    <Button 
-                      bg-[var(--blood-red)] 
-                      text-white
-                      size="sm"
-                      onClick={() => handleBlockToggle(isBlocking!)}
-                      >Block
-                    </Button>
-                  </div>
-                </div>
+            {total > limit && (
+              <div className="mt-4 flex items-center justify-center gap-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => p - 1)}
+                >
+                  Previous
+                </Button>
+                <span className="text-sm text-[var(--muted-gray)]">
+                  Page {page} of {Math.ceil(total / limit)}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page * limit >= total}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
               </div>
             )}
-          </div>
+          </>
         )}
-      </main>
-    </div>
+      </div>
+    </DashboardShell>
   );
 }
