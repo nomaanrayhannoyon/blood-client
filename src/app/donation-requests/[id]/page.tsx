@@ -1,215 +1,234 @@
-import { useParams } from "next/navigation";
-import { useState, useEffect } from "react";
+"use client";
+
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ErrorState, LoadingState, StatusBadge } from "@/components/ui/form-controls";
 import { useAuth } from "@/hooks/use-auth";
 import { donationService } from "@/services";
-import { UseDonationRequest } from "@/types";
+import type { DonationRequest } from "@/types";
 
 export default function DonationRequestDetailPage() {
-  const { id } = useParams();
-  const [request, setRequest] = useState<UseDonationRequest | null>(null);
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const { user } = useAuth();
+  const [request, setRequest] = useState<DonationRequest | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const { user, isBlocked } = useAuth();
-  
-  useEffect(() => {
-    fetchRequest();
-  }, [id]);
+  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const fetchRequest = async () => {
+  const fetchRequest = useCallback(async () => {
     setIsLoading(true);
+    setError(null);
     try {
-      const response = await donationService.getDonationRequest(id!);
+      const response = await donationService.getDonationRequest(id);
       setRequest(response.data.request);
     } catch (err: any) {
-      console.error("Failed to fetch donation request:", err);
+      setError(err.response?.data?.message || "Failed to load donation request.");
     } finally {
       setIsLoading(false);
     }
+  }, [id]);
+
+  useEffect(() => {
+    fetchRequest();
+  }, [fetchRequest]);
+
+  const updateStatus = async (status: string) => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const response = await donationService.updateDonationRequest(id, { status });
+      setRequest(response.data.request);
+    } catch (err: any) {
+      setActionError(err.response?.data?.message || "Failed to update status.");
+    } finally {
+      setBusy(false);
+    }
   };
 
-  if (!request) {
+  if (isLoading) return <LoadingState message="Loading request details..." />;
+
+  if (error || !request) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="bg-[var(--card)] rounded-2xl p-8 text-center max-w-md">
-          <h2 className="text-2xl font-bold text-[var(--deep-green)] mb-4">
+      <div className="max-w-xl mx-auto px-6 py-16">
+        <Card className="p-8 text-center">
+          <h1 className="text-2xl font-bold text-[var(--deep-green)] mb-3">
             Donation Request Not Found
-          </h2>
-          <p className="text-[var(--muted-gray)]">
-            The donation request you are looking for does not exist or has been canceled.
+          </h1>
+          <p className="text-[var(--muted-gray)] mb-6">
+            {error || "The donation request you are looking for does not exist."}
           </p>
-          <Button 
-            onClick={() => window.history.back()}
-            className="mt-4 bg-[var(--emerald-green)] text-white px-6 py-3 rounded-md"
-          >
-            Go Back
+          <Button asChild href="/donation-requests">
+            Browse Requests
           </Button>
-        </div>
+        </Card>
       </div>
     );
   }
 
-  // Check if user can manage this request
-  const canManage = user?.role === "admin" || user?.role === "donor";
-  const isOwnRequest = user?.id === request?.donorId;
+  const createdById =
+    typeof request.createdBy === "string"
+      ? request.createdBy
+      : (request.createdBy as any)?._id || (request.createdBy as any)?.id;
+  const donorById =
+    typeof request.donorId === "string"
+      ? request.donorId
+      : (request.donorId as any)?._id || (request.donorId as any)?.id;
+  const isOwner = Boolean(user && createdById === user.id);
+  const isAssignedDonor = Boolean(user && donorById === user.id);
+  const isStaff = user?.role === "admin" || user?.role === "volunteer";
+  const isTerminal = request.status === "done" || request.status === "canceled";
+
+  const availableActions: Array<{ label: string; status: string; variant?: any }> = [];
+  if (!isTerminal && user && !user.isBlocked) {
+    if (isStaff) {
+      if (request.status === "pending") {
+        availableActions.push({ label: "Set In Progress", status: "inProgress" });
+      }
+      availableActions.push(
+        { label: "Mark as Done", status: "done", variant: "secondary" },
+        { label: "Cancel Request", status: "canceled", variant: "danger" }
+      );
+    } else if (user.role === "donor") {
+      if (request.status === "pending") {
+        if (isOwner) {
+          availableActions.push({ label: "Mark In Progress", status: "inProgress" });
+          availableActions.push({ label: "Cancel Request", status: "canceled", variant: "danger" });
+        } else {
+          availableActions.push({
+            label: "I Will Donate (In Progress)",
+            status: "inProgress",
+            variant: "danger",
+          });
+        }
+      } else if (request.status === "inProgress") {
+        if (isAssignedDonor || isOwner) {
+          availableActions.push({ label: "Mark as Done", status: "done" });
+          availableActions.push({ label: "Cancel Request", status: "canceled", variant: "danger" });
+        }
+      }
+    }
+  }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Sidebar */}
-      <aside className="bg-[var(--deep-green)] h-screen w-64 flex-shrink-0 border-r border-border/50">
-        <div className="p-6 pt-8">
-          <h2 className="text-xl font-bold text-white mb-4">VitalDrop</h2>
-          {user?.role === "admin" ? (
-            <p className="text-[var(--muted-gray)] text-sm">Admin</p>
-          ) : user?.role === "donor" ? (
-            <p className="text-[var(--muted-gray)] text-sm">Donor</p>
-          ) : user?.role === "volunteer" ? (
-            <p className="text-[var(--muted-gray)] text-sm">Volunteer</p>
-          ) : (
-            <p className="text-[var(--muted-gray)] text-sm">Guest</p>
-          )}
-          
-          <Button 
-            onClick={logout}
-            className="mt-4 w-full text-left justify-between"
+    <div className="max-w-[1100px] mx-auto px-6 py-10">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Button asChild variant="ghost" size="sm" href="/donation-requests">
+          ← Back to Requests
+        </Button>
+        {isOwner && request.status === "pending" && (
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            href={`/donor/requests/${request.id}/edit`}
           >
-            Logout
+            Edit Request
           </Button>
+        )}
+      </div>
+
+      {actionError && (
+        <div className="mb-6">
+          <ErrorState message={actionError} />
         </div>
-      </aside>
+      )}
 
-      {/* Main Content */}
-      <main className="flex-1 p-6">
-        {isLoading ? (
-          <div className="min-h-[400px] flex items-center justify-center">
-            <span className="text-[var(--muted-gray)]">Loading...</span>
+      <Card className="p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+          <div>
+            <h1 className="text-3xl font-bold text-[var(--deep-green)]">{request.title}</h1>
+            <p className="text-sm text-[var(--muted-gray)] mt-2">
+              Requested by{" "}
+              <span className="font-medium text-[var(--primary-text)]">
+                {(request.createdBy as any)?.name || "VitalDrop Member"}
+              </span>
+              {request.createdAt &&
+                ` · ${new Date(request.createdAt).toLocaleDateString()}`}
+            </p>
           </div>
-        ) : (
-          <div className="max-w-[1400px] mx-auto bg-[var(--card)] rounded-2xl p-6 shadow-card">
-            <h1 className="text-3xl font-bold text-[var(--deep-green)] mb-6">
-              {request.title}
-            </h1>
-            
-            {/* Donation Request Details */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
-              <div>
-                <h3 className="text-sm text-[var(--muted-gray)] mb-2">Blood Group</h3>
-                <p className="text-3xl font-bold text-[var(--emerald-green)]">{request.bloodGroup}</p>
-              </div>
-              <div>
-                <h3 className="text-sm text-[var(--muted-gray)] mb-2">Units Needed</h3>
-                <p className="text-3xl font-bold">{request.unitsNeeded}</p>
-              </div>
-              <div>
-                <h3 className="text-sm text-[var(--muted-gray)] mb-2">District</h3>
-                <p className="text-[var(--primary-text)]">{request.district}</p>
-              </div>
-              <div>
-                <h3 className="text-sm text-[var(--muted-gray)] mb-2">Upazila</h3>
-                <p className="text-[var(--primary-text)]">{request.upazila}</p>
-              </div>
-              <div>
-                <h3 className="text-sm text-[var(--muted-gray)] mb-2">Status</h3>
-                <p className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${request.status === "pending" ? "bg-[var(--emerald-green)]/20 text-[var(--emerald-green)]" : request.status === "inProgress" ? "bg-[var(--emerald-green)]/20 text-[var(--emerald-green)]" : request.status === "done" ? "bg-[var(--emerald-green)]/20 text-[var(--emerald-green)]" : "bg-[var(--blood-red)]/20 text-[var(--blood-red)]"}`}>
-                  {request.status}
-                </p>
-              </div>
-              <div>
-                <h3 className="text-sm text-[var(--muted-gray)] mb-2">Description</h3>
-                <p className="text-[var(--primary-text)]">{request.description || "No description provided"}</p>
-              </div>
+          <StatusBadge status={request.status} />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+          <div className="rounded-xl bg-[var(--blood-red)]/10 p-4">
+            <div className="text-sm text-[var(--muted-gray)] mb-1">Blood Group Needed</div>
+            <div className="text-3xl font-bold text-[var(--blood-red)]">
+              {request.bloodGroup}
             </div>
-
-            {/* Status Management - for donors and admins */}
-            {canManage && request.status !== "done" && request.status !== "canceled" && (
-              <div className="mt-6 p-4 bg-[var(--emerald-green)]/10 rounded-md border border-[var(--emerald-green)]/20">
-                <h3 className="text-sm text-[var(--emer-green)] mb-2">Manage Donation Status</h3>
-                {user?.role === "donor" && isOwnRequest && (
-                  <>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => console.log("Mark as in progress")}
-                      >Mark as In Progress
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                        onClick={() => console.log("Mark as done")}
-                      >Mark as Done
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                        onClick={() => console.log("Cancel request")}
-                      >Cancel
-                    </Button>
-                  </>
-                )}
-                {user?.role === "admin" && (
-                  <>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                        onClick={() => console.log("Set to pending")}
-                      >Set to Pending
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                        onClick={() => console.log("Set to in progress")}
-                      >Set to In Progress
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                        onClick={() => console.log("Set to done")}
-                      >Set to Done
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                        onClick={() => console.log("Set to canceled")}
-                      >Set to Canceled
-                    </Button>
-                  </>
-                )}
-              </div>
+          </div>
+          <div className="rounded-xl bg-[var(--emerald-green)]/10 p-4">
+            <div className="text-sm text-[var(--muted-gray)] mb-1">Units Needed</div>
+            <div className="text-3xl font-bold text-[var(--emerald-green)]">
+              {request.unitsNeeded}
+            </div>
+          </div>
+          <div className="rounded-xl bg-[var(--deep-green)]/5 p-4">
+            <div className="text-sm text-[var(--muted-gray)] mb-1">Location</div>
+            <div className="font-semibold text-[var(--primary-text)]">
+              {request.upazila ? `${request.upazila}, ` : ""}
+              {request.district}
+            </div>
+            {request.location && (
+              <div className="text-sm text-[var(--muted-gray)] mt-1">{request.location}</div>
             )}
+          </div>
+        </div>
 
-            {/* Confirmation for donors */}
-            {isOwnRequest && request.status === "pending" && (
-              <div className="mt-6 p-4 bg-[var(--emerald-green)]/10 rounded-md border border-[var(--emerald-green)]/20">
-                <h3 className="text-sm text-[var(--emerald-green)] mb-2">
-                  Your request is pending. Donors can respond to your request.
-                </h3>
-                <p className="text-sm text-[var(--muted-gray)]">
-                  Wait for a donor to confirm or cancel your request.
-                </p>
-              </div>
-            )}
+        <div className="mb-8">
+          <h2 className="text-lg font-bold text-[var(--deep-green)] mb-2">Description</h2>
+          <p className="text-[var(--primary-text)] whitespace-pre-line">
+            {request.description || "No description provided."}
+          </p>
+        </div>
 
-            {/* Donor-only: mark in-progress as done or canceled */}
-            {!isOwnRequest && user?.role === "donor" && request.status === "inProgress" && (
-              <div className="mt-6 p-4 bg-[var(--blood-red)]/10 rounded-md border border-[var(--blood-red)]/20">
-                <h3 className="text-sm text-[var(--blood-red)] mb-2">
-                  You can mark this as Done or Canceled
-                </h3>
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  >Mark as Done
-                </Button>
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  >Mark as Canceled
-                </Button>
-              </div>
-            )}
+        {(request.donorId as any)?.name && (
+          <div className="mb-8 rounded-xl border border-[var(--emerald-green)]/30 bg-[var(--emerald-green)]/10 p-4">
+            <h2 className="text-sm font-semibold text-[var(--emerald-green)]">
+              Donor Confirmed
+            </h2>
+            <p className="text-sm text-[var(--primary-text)] mt-1">
+              {(request.donorId as any).name} ({(request.donorId as any).bloodGroup || "Donor"})
+            </p>
           </div>
         )}
-      </main>
+
+        {availableActions.length > 0 && (
+          <div className="border-t border-border/50 pt-6">
+            <h2 className="text-lg font-bold text-[var(--deep-green)] mb-3">
+              Manage Donation Status
+            </h2>
+            <div className="flex flex-wrap gap-3">
+              {availableActions.map((action) => (
+                <Button
+                  key={action.status}
+                  variant={action.variant || "default"}
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => updateStatus(action.status)}
+                >
+                  {busy ? "Updating..." : action.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!user && request.status === "pending" && (
+          <div className="border-t border-border/50 pt-6">
+            <p className="text-sm text-[var(--muted-gray)] mb-3">
+              Sign in as a donor to respond to this request.
+            </p>
+            <Button asChild variant="danger" size="sm" href="/auth/login">
+              Sign In to Help
+            </Button>
+          </div>
+        )}
+      </Card>
     </div>
   );
 }
